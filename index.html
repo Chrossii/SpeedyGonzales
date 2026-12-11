@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14110f">
+<title>Speedy Gonzales – Steuerung</title>
+<style>
+  :root{
+    --bg:#14110f; --panel:#1f1a17; --panel2:#2a2420; --line:#3a322c;
+    --text:#f4ede6; --muted:#a8998c; --accent:#ff7a1a; --accent2:#ffb067;
+    --ok:#3ccf8e; --warn:#ffc23d; --bad:#ff4d4d; --blue:#5aa9ff;
+    --r:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{padding:max(12px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom));max-width:560px;margin:0 auto;
+       user-select:none;-webkit-user-select:none}
+  header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .logo{width:38px;height:38px;border-radius:11px;background:var(--accent);display:grid;place-items:center;font-weight:800;color:#1a0d02;font-size:15px;letter-spacing:-.5px}
+  h1{font-size:18px;margin:0;line-height:1.1}
+  h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+  .grow{flex:1}
+  button{font:inherit;color:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--panel2);font-weight:600;cursor:pointer}
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.4}
+  #connect{background:var(--accent);color:#1a0d02}
+  #connect.on{background:var(--panel2);color:var(--ok)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:700;display:flex;justify-content:space-between}
+  .status{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{background:var(--panel2);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .modes button{padding:12px 6px;font-size:14px}
+  .modes button.active{background:var(--accent);color:#1a0d02}
+  #stop{width:100%;margin-top:8px;background:var(--bad);color:#fff;font-size:18px;padding:15px;letter-spacing:.06em}
+  .drive{display:grid;grid-template-columns:1fr 64px;gap:14px;align-items:center}
+  #joy{position:relative;width:100%;aspect-ratio:1;max-width:300px;margin:0 auto;border-radius:50%;
+       background:radial-gradient(circle at 50% 50%, #2f2823 0 58%, #26201c 59% 100%);border:1px solid var(--line);touch-action:none}
+  #joy::before,#joy::after{content:"";position:absolute;background:var(--line);left:50%;top:10%;width:1px;height:80%}
+  #joy::after{left:10%;top:50%;width:80%;height:1px}
+  #knob{position:absolute;width:34%;height:34%;left:33%;top:33%;border-radius:50%;background:var(--accent);
+        box-shadow:0 6px 18px rgba(255,122,26,.35);z-index:2;transition:transform .12s}
+  #joy.active #knob{transition:none}
+  .vslider{display:flex;flex-direction:column;align-items:center;gap:8px;height:100%}
+  .vslider input{writing-mode:vertical-lr;direction:rtl;width:34px;flex:1;min-height:200px;accent-color:var(--accent)}
+  .vslider b{font-size:18px}
+  .vslider span{font-size:11px;color:var(--muted);text-align:center}
+  .sensors{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+  .sensor{background:var(--panel2);border-radius:12px;padding:10px 6px}
+  .sensor .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .sensor .l{font-size:12px;color:var(--muted)}
+  .bar{height:6px;border-radius:3px;background:#3a322c;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .15s}
+  .sensor.wall .v{color:var(--accent2)}
+  canvas{width:100%;display:block;border-radius:10px;background:#181412}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kv{background:var(--panel2);border-radius:10px;padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+  .kv b{font-variant-numeric:tabular-nums}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .tools button{font-size:13px;padding:10px 8px}
+  #log{font-size:12.5px;color:var(--muted);max-height:120px;overflow:auto;margin:0;padding-left:16px}
+  #log li{margin:2px 0}
+  #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(140%);
+         background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;transition:transform .25s;max-width:90vw;z-index:9}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+  .hint b{color:var(--text)}
+  #nobt{display:none;border-color:var(--warn)}
+  details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SG</div>
+  <h1>Speedy Gonzales<small id="sub">nicht verbunden</small></h1>
+  <div class="grow"></div>
+  <button id="connect">Verbinden</button>
+</header>
+
+<div class="card" id="nobt">
+  <h2>Bluetooth nicht verfügbar</h2>
+  <p class="hint">Dieser Browser kann kein Web-Bluetooth. Auf dem <b>iPhone</b> die kostenlose App <b>Bluefy</b> aus dem App Store installieren und diese Seite darin öffnen. Auf Android und am PC geht <b>Chrome</b>.</p>
+  <p class="hint"><button id="demo">Demo ansehen</button></p>
+</div>
+
+<div class="card">
+  <div class="status">
+    <span class="pill"><span class="dot" id="batDot"></span><span id="bat">Akku –</span></span>
+    <span class="pill" id="modePill">Modus –</span>
+    <span class="pill" id="posPill">Zelle –</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Modus</h2>
+  <div class="modes">
+    <button data-mode="1">Fernsteuern</button>
+    <button data-mode="2">Erkunden</button>
+    <button data-mode="3">Schnellfahrt</button>
+  </div>
+  <button id="stop">STOPP</button>
+</div>
+
+<div class="card">
+  <h2>Fahren <span id="joyVal">0 / 0</span></h2>
+  <div class="drive">
+    <div id="joy"><div id="knob"></div></div>
+    <div class="vslider">
+      <b id="spdVal">60%</b>
+      <input id="spd" type="range" min="10" max="100" step="5" value="60">
+      <span>Tempo</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Abstand</h2>
+  <div class="sensors">
+    <div class="sensor" id="sL"><div class="l">links</div><div class="v">–</div><div class="bar"><i></i></div></div>
+    <div class="sensor" id="sF"><div class="l">vorne</div><div class="v">–</div><div class="bar"><i></i></div></div>
+    <div class="sensor" id="sR"><div class="l">rechts</div><div class="v">–</div><div class="bar"><i></i></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Labyrinth <span id="mazeInfo"></span></h2>
+  <canvas id="maze" width="640" height="640"></canvas>
+  <p class="hint">Durchgezogen = gemessene Wand · Orange = Ziel · Pfeil = Maus</p>
+</div>
+
+<div class="card">
+  <h2>Diagnose</h2>
+  <div class="grid2">
+    <div class="kv">Encoder L <b id="encL">–</b></div>
+    <div class="kv">Encoder R <b id="encR">–</b></div>
+    <div class="kv">Richtung <b id="yaw">–</b></div>
+    <div class="kv">Akku <b id="vb">–</b></div>
+    <div class="kv">Gyro X <b id="gx">–</b></div>
+    <div class="kv">Gyro Y <b id="gy">–</b></div>
+    <div class="kv">Gyro Z <b id="gz">–</b></div>
+    <div class="kv">Blick <b id="hd">–</b></div>
+  </div>
+  <div class="tools">
+    <button data-cmd="G">Gyro kalibrieren</button>
+    <button data-cmd="Z">Mitte kalibrieren</button>
+    <button data-cmd="R">Karte löschen</button>
+    <button data-cmd="K">Karte neu laden</button>
+  </div>
+  <details>
+    <summary>Was machen die Knöpfe?</summary>
+    <p class="hint"><b>Gyro kalibrieren:</b> Maus still hinstellen, dann drücken (1 s).<br>
+    <b>Mitte kalibrieren:</b> Maus mittig in eine Sackgasse stellen (Wände links, rechts, vorne), dann drücken. Die Werte werden dauerhaft gespeichert.<br>
+    <b>Gyro-Achse finden:</b> Maus von Hand drehen – die Achse mit dem großen Wert in <i>config.h</i> bei GYRO_AXIS eintragen.</p>
+  </details>
+</div>
+
+<div class="card">
+  <h2>Meldungen</h2>
+  <ul id="log"></ul>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const NUS  = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const RXC  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // App -> Maus
+const TXC  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // Maus -> App
+const MODES = ['Bereit','Fernsteuern','Erkunden','Schnellfahrt'];
+const DIRS = ['Nord','Ost','Süd','West'];
+const $ = id => document.getElementById(id);
+
+let dev=null, rx=null, connected=false, demoTimer=null;
+let maze = {w:16,h:16,cell:180,gx:7,gy:7,gs:2, walls:[], known:[]};
+let mouse = {x:0,y:0,d:0};
+let mode = 0;
+
+// ---------------------------------------------------------------- Senden (Befehle in Reihe, Joystick nur der neueste)
+const queue = []; let sending=false;
+function send(line){
+  if(line.startsWith('J,')){ const i=queue.findIndex(q=>q.startsWith('J,')); if(i>=0){queue[i]=line;} else queue.push(line); }
+  else queue.push(line);
+  pump();
+}
+async function pump(){
+  if(sending || !rx) { if(!rx) queue.length=0; return; }
+  sending=true;
+  try{
+    while(queue.length){
+      const data = new TextEncoder().encode(queue.shift()+'\n');
+      if(rx.writeValueWithoutResponse) await rx.writeValueWithoutResponse(data);
+      else await rx.writeValue(data);
+    }
+  }catch(e){ console.warn(e); }
+  sending=false;
+}
+
+// ---------------------------------------------------------------- Empfangen
+let inBuf=''; const dec=new TextDecoder();
+function onData(ev){
+  inBuf += dec.decode(ev.target.value, {stream:true});
+  let i;
+  while((i=inBuf.indexOf('\n'))>=0){ const line=inBuf.slice(0,i).trim(); inBuf=inBuf.slice(i+1); if(line) handle(line); }
+}
+function handle(line){
+  const p=line.split(','); const t=p[0];
+  if(t==='T'){
+    const [vb,f,l,r,eL,eR,yaw,m,x,y,d]=p.slice(1).map(Number);
+    setBat(vb/100); setSensor('sF',f); setSensor('sL',l); setSensor('sR',r);
+    $('encL').textContent=eL; $('encR').textContent=eR;
+    $('yaw').textContent=(yaw/10).toFixed(1)+'°';
+    setMode(m); mouse={x,y,d}; $('posPill').textContent=`Zelle ${x},${y} · ${DIRS[d]}`; $('hd').textContent=DIRS[d];
+    drawMaze();
+  } else if(t==='Y'){
+    $('gx').textContent=(p[1]/10).toFixed(0)+'°/s'; $('gy').textContent=(p[2]/10).toFixed(0)+'°/s'; $('gz').textContent=(p[3]/10).toFixed(0)+'°/s';
+  } else if(t==='W'){
+    const x=+p[1], y=+p[2]; if(maze.walls[x]){ maze.walls[x][y]=+p[3]; maze.known[x][y]=+p[4]; drawMaze(); }
+  } else if(t==='I'){
+    initMaze(+p[1],+p[2],+p[3],+p[4],+p[5],+p[6]);
+  } else if(t==='E'){
+    note(p.slice(1).join(','));
+  }
+}
+
+// ---------------------------------------------------------------- Verbindung
+async function connect(){
+  if(connected){ dev && dev.gatt.disconnect(); return; }
+  try{
+    dev = await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Speedy'}], optionalServices:[NUS]});
+    dev.addEventListener('gattserverdisconnected', onDisconnect);
+    $('sub').textContent='verbinde …';
+    const srv = await dev.gatt.connect();
+    const svc = await srv.getPrimaryService(NUS);
+    rx = await svc.getCharacteristic(RXC);
+    const tx = await svc.getCharacteristic(TXC);
+    tx.addEventListener('characteristicvaluechanged', onData);
+    await tx.startNotifications();
+    connected=true; $('connect').textContent='Trennen'; $('connect').classList.add('on');
+    $('sub').textContent='verbunden mit '+(dev.name||'Maus');
+    send('V,'+$('spd').value);
+    note('Verbunden');
+  }catch(e){ $('sub').textContent='nicht verbunden'; if(e.name!=='NotFoundError') note('Fehler: '+e.message); }
+}
+function onDisconnect(){
+  connected=false; rx=null; $('connect').textContent='Verbinden'; $('connect').classList.remove('on');
+  $('sub').textContent='Verbindung getrennt'; note('Verbindung getrennt');
+}
+$('connect').onclick=connect;
+
+// ---------------------------------------------------------------- Anzeige
+function setBat(v){
+  const pct=Math.max(0,Math.min(100,Math.round((v-6.4)/(8.4-6.4)*100)));
+  $('bat').textContent = v<4 ? 'Kein Akku (USB)' : `Akku ${v.toFixed(2)} V · ${pct}%`;
+  $('vb').textContent=v.toFixed(2)+' V';
+  $('batDot').style.background = v<4 ? 'var(--muted)' : pct>40 ? 'var(--ok)' : pct>15 ? 'var(--warn)' : 'var(--bad)';
+}
+function setSensor(id,mm){
+  const el=$(id); const far=mm>=2000;
+  el.querySelector('.v').textContent = far ? '–' : mm;
+  el.querySelector('.bar i').style.width = far ? '0%' : Math.max(4,100-mm/3)+'%';
+  el.classList.toggle('wall', !far && mm<150);
+}
+function setMode(m){
+  mode=m; $('modePill').textContent='Modus: '+(MODES[m]||'–');
+  document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('active', +b.dataset.mode===m));
+}
+let toastT;
+function note(msg){
+  const li=document.createElement('li'); li.textContent=new Date().toLocaleTimeString('de-DE')+'  '+msg;
+  $('log').prepend(li); while($('log').children.length>40) $('log').lastChild.remove();
+  const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ---------------------------------------------------------------- Labyrinth
+function initMaze(w,h,cell,gx,gy,gs){
+  maze={w,h,cell,gx,gy,gs,walls:[],known:[]};
+  for(let x=0;x<w;x++){maze.walls.push(new Array(h).fill(0)); maze.known.push(new Array(h).fill(0));}
+  $('mazeInfo').textContent=`${w}×${h} · ${cell} mm`;
+  drawMaze();
+}
+function drawMaze(){
+  const c=$('maze'), g=c.getContext('2d'), W=c.width, H=c.height;
+  const n=Math.max(maze.w,maze.h), pad=16, s=(W-2*pad)/n;
+  const X=x=>pad+x*s, Y=y=>H-pad-(y+1)*s;   // y nach oben
+  g.clearRect(0,0,W,H);
+  // Ziel + Start
+  g.fillStyle='rgba(255,122,26,.18)';
+  g.fillRect(X(maze.gx),Y(maze.gy+maze.gs-1),s*maze.gs,s*maze.gs);
+  g.fillStyle='rgba(90,169,255,.16)'; g.fillRect(X(0),Y(0),s,s);
+  // Wände
+  for(let x=0;x<maze.w;x++)for(let y=0;y<maze.h;y++){
+    const w=maze.walls[x]?.[y]||0, k=maze.known[x]?.[y]||0;
+    const segs=[[1,X(x),Y(y),X(x+1),Y(y)],[2,X(x+1),Y(y),X(x+1),Y(y)+s],[4,X(x),Y(y)+s,X(x+1),Y(y)+s],[8,X(x),Y(y),X(x),Y(y)+s]];
+    for(const [b,x1,y1,x2,y2] of segs){
+      if(k&b && w&b){ g.strokeStyle='#f4ede6'; g.lineWidth=4; g.lineCap='round'; g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); }
+    }
+  }
+  // Pfosten
+  g.fillStyle='#5a4e45';
+  for(let x=0;x<=maze.w;x++)for(let y=0;y<=maze.h;y++){ g.beginPath(); g.arc(X(x),Y(y-1),2.2,0,7); g.fill(); }
+  // Maus
+  const cx=X(mouse.x)+s/2, cy=Y(mouse.y)+s/2, a=[-Math.PI/2,0,Math.PI/2,Math.PI][mouse.d]||0;
+  g.save(); g.translate(cx,cy); g.rotate(a);
+  g.fillStyle='#ff7a1a'; g.beginPath(); g.moveTo(s*.36,0); g.lineTo(-s*.26,s*.26); g.lineTo(-s*.12,0); g.lineTo(-s*.26,-s*.26); g.closePath(); g.fill();
+  g.restore();
+}
+initMaze(16,16,180,7,7,2);
+
+// ---------------------------------------------------------------- Bedienelemente
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>send('M,'+b.dataset.mode));
+$('stop').onclick=()=>{ queue.length=0; send('S'); };
+document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.cmd==='R' && !confirm('Karte wirklich löschen?')) return;
+  if(b.dataset.cmd==='R') initMaze(maze.w,maze.h,maze.cell,maze.gx,maze.gy,maze.gs);
+  send(b.dataset.cmd);
+});
+$('spd').oninput=e=>{ $('spdVal').textContent=e.target.value+'%'; send('V,'+e.target.value); };
+
+// Joystick
+const joy=$('joy'), knob=$('knob'); let jx=0, jy=0, active=false, jTimer=null;
+function joyMove(e){
+  const r=joy.getBoundingClientRect(), R=r.width/2;
+  let dx=e.clientX-(r.left+R), dy=e.clientY-(r.top+R);
+  const lim=R*0.66, d=Math.hypot(dx,dy); if(d>lim){dx*=lim/d; dy*=lim/d;}
+  knob.style.transform=`translate(${dx}px,${dy}px)`;
+  jx=Math.round(dx/lim*100); jy=Math.round(-dy/lim*100);
+  if(Math.abs(jx)<6) jx=0; if(Math.abs(jy)<6) jy=0;
+  $('joyVal').textContent=`${jx} / ${jy}`;
+}
+joy.addEventListener('pointerdown',e=>{
+  active=true; joy.classList.add('active'); joy.setPointerCapture(e.pointerId); joyMove(e);
+  if(mode!==1) send('M,1');
+  clearInterval(jTimer); jTimer=setInterval(()=>send(`J,${jx},${jy}`),60);
+});
+joy.addEventListener('pointermove',e=>{ if(active) joyMove(e); });
+const joyEnd=()=>{ if(!active) return; active=false; joy.classList.remove('active'); clearInterval(jTimer);
+  jx=jy=0; knob.style.transform=''; $('joyVal').textContent='0 / 0'; send('J,0,0'); };
+joy.addEventListener('pointerup',joyEnd); joy.addEventListener('pointercancel',joyEnd);
+
+// ---------------------------------------------------------------- Bluetooth vorhanden?
+if(!navigator.bluetooth){ $('nobt').style.display='block'; $('connect').disabled=true; }
+
+// ---------------------------------------------------------------- Demo (ohne Maus)
+$('demo').onclick=()=>{
+  if(demoTimer) return;
+  const path=[[0,0,0],[0,1,0],[0,2,0],[1,2,1],[2,2,1],[2,3,0],[2,4,0],[3,4,1]]; let k=0;
+  [[0,0,10],[0,1,10],[0,2,9],[1,2,5],[2,2,3],[2,3,10],[2,4,9],[3,4,4]].forEach(([x,y,w])=>handle(`W,${x},${y},${w},15`));
+  demoTimer=setInterval(()=>{ const [x,y,d]=path[k%path.length]; k++;
+    handle(`T,${790-k%60},${60+k*7%300},${70+k%20},${2000},${k*40},${k*41},${k*12},2,${x},${y},${d}`);
+    handle(`Y,${k%5},${-k%7*10},${k%3}`); },400);
+  note('Demo läuft – keine echte Maus');
+};
+</script>
+</body>
+</html>
